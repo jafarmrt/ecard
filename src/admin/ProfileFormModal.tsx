@@ -1,10 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Camera, Trash2, ChevronDown, Loader2 } from 'lucide-react';
+import { Camera, Trash2, ChevronDown, Loader2, FileText, Upload, RotateCcw } from 'lucide-react';
 import { Branch, EmployeeProfile, Organization, PhysicalCardStatus } from '../types';
 import { api } from '../services/api';
 import { normalizeIranMobile } from '../utils/phone';
 import { optimizeImage } from '../utils/imageOptimizer';
 import { getBaseOrigin } from '../utils/url';
+import { downloadCatalogPdf } from '../utils/catalog';
 import { Button, Field, Modal, inputClass, useToast } from './ui';
 
 /** Fields a card normally takes from the company or its branch; filled in only when this card differs. */
@@ -36,6 +37,9 @@ interface FormState {
   nfcTagSerial: string;
   physicalCard: PhysicalCardStatus;
   overrides: Record<OverrideField, string>;
+  /** This card's own catalog PDF; empty = the company catalog. */
+  catalogPdfUrl: string;
+  catalogPdfName: string;
 }
 
 export const PHYSICAL_CARD_LABEL: Record<PhysicalCardStatus, string> = {
@@ -79,6 +83,8 @@ function initialState(profile: EmployeeProfile | null, branches: Branch[]): Form
     nfcTagSerial: profile?.nfcTagSerial || '',
     physicalCard: profile?.physicalCard || 'none',
     overrides,
+    catalogPdfUrl: overridden.has('catalogPdfUrl') ? String(profile?.catalogPdfUrl || '') : '',
+    catalogPdfName: '',
   };
 }
 
@@ -94,6 +100,7 @@ export const ProfileFormModal: React.FC<{
   const [form, setForm] = useState<FormState>(() => initialState(profile, branches));
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [uploadingPdf, setUploadingPdf] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showOverrides, setShowOverrides] = useState(false);
   const [slugTouched, setSlugTouched] = useState(false);
@@ -104,7 +111,7 @@ export const ProfileFormModal: React.FC<{
     setForm(next);
     setError(null);
     setSlugTouched(!!profile?.slug);
-    setShowOverrides(OVERRIDE_FIELDS.some((f) => f !== 'email' && next.overrides[f]));
+    setShowOverrides(OVERRIDE_FIELDS.some((f) => f !== 'email' && next.overrides[f]) || !!next.catalogPdfUrl);
   }, [open, profile, branches]);
 
   const branch = useMemo(() => branches.find((b) => b.id === form.branchId), [branches, form.branchId]);
@@ -146,6 +153,33 @@ export const ProfileFormModal: React.FC<{
       setError('آپلود تصویر انجام نشد.');
     } finally {
       setUploading(false);
+    }
+  };
+
+  const handleCatalogPdf = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (!file.name.toLowerCase().endsWith('.pdf') && file.type !== 'application/pdf') {
+      setError('کاتالوگ باید فایل PDF باشد.');
+      return;
+    }
+    if (file.size > 30 * 1024 * 1024) {
+      setError('حجم فایل PDF بیش از ۳۰ مگابایت است.');
+      return;
+    }
+    setUploadingPdf(true);
+    setError(null);
+    try {
+      const res = await api.uploadPdf(file, file.name);
+      if (res.success && res.url) {
+        setForm((f) => ({ ...f, catalogPdfUrl: res.url!, catalogPdfName: file.name }));
+        toast('فایل PDF آپلود شد. برای اعمال روی کارت «ذخیره تغییرات» را بزنید.');
+      } else setError(res.error || 'آپلود فایل PDF انجام نشد.');
+    } catch {
+      setError('آپلود فایل PDF انجام نشد.');
+    } finally {
+      setUploadingPdf(false);
     }
   };
 
@@ -202,6 +236,8 @@ export const ProfileFormModal: React.FC<{
       instagramUrl: form.overrides.instagram.trim()
         ? `https://www.instagram.com/${form.overrides.instagram.trim().replace(/^@/, '').replace(/^https?:\/\/(www\.)?instagram\.com\//i, '').replace(/\/.*$/, '')}`
         : '',
+      // Empty = use the company catalog (the server keeps only a value that differs from it).
+      catalogPdfUrl: form.catalogPdfUrl,
     } as EmployeeProfile;
 
     setSaving(true);
@@ -230,7 +266,7 @@ export const ProfileFormModal: React.FC<{
       footer={
         <>
           <Button onClick={onClose}>انصراف</Button>
-          <Button tone="primary" onClick={() => void handleSubmit()} disabled={saving || uploading}>
+          <Button tone="primary" onClick={() => void handleSubmit()} disabled={saving || uploading || uploadingPdf}>
             {saving && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}
             {profile ? 'ذخیره تغییرات' : 'ساخت کارت'}
           </Button>
@@ -436,6 +472,45 @@ export const ProfileFormModal: React.FC<{
                     />
                   </Field>
                 ))}
+              </div>
+
+              <div className="pt-3 border-t border-stone-100">
+                <p className="text-[12.5px] font-bold text-stone-700 mb-1">کاتالوگ PDF</p>
+                <div className="flex flex-wrap items-center gap-2 p-3 rounded-xl bg-stone-50 border border-stone-200">
+                  <FileText className="w-4 h-4 text-stone-500 shrink-0" aria-hidden="true" />
+                  <span className="flex-1 min-w-40 text-[12.5px] text-stone-700 leading-relaxed">
+                    {form.catalogPdfUrl
+                      ? `کاتالوگ اختصاصی این کارت${form.catalogPdfName ? `: ${form.catalogPdfName}` : ''}`
+                      : 'کاتالوگ مشترک شرکت (از تب «سازمان»)'}
+                  </span>
+                  <label className="inline-flex items-center gap-1.5 min-h-10 px-3 rounded-xl border border-stone-300 bg-white hover:bg-stone-100 text-[12.5px] font-bold text-stone-800 cursor-pointer">
+                    {uploadingPdf ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> : <Upload className="w-4 h-4" aria-hidden="true" />}
+                    {form.catalogPdfUrl ? 'تغییر PDF' : 'آپلود PDF اختصاصی'}
+                    <input type="file" accept=".pdf,application/pdf" className="sr-only" onChange={handleCatalogPdf} disabled={uploadingPdf} />
+                  </label>
+                  {form.catalogPdfUrl && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => downloadCatalogPdf(form.catalogPdfUrl)}
+                        className="min-h-10 px-3 rounded-xl border border-stone-300 bg-white hover:bg-stone-100 text-[12.5px] text-stone-700 cursor-pointer"
+                      >
+                        مشاهده
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setForm((f) => ({ ...f, catalogPdfUrl: '', catalogPdfName: '' }))}
+                        className="inline-flex items-center gap-1 min-h-10 px-3 rounded-xl border border-stone-300 bg-white hover:bg-stone-100 text-[12.5px] text-stone-700 cursor-pointer"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                        برگشت به کاتالوگ شرکت
+                      </button>
+                    </>
+                  )}
+                </div>
+                <p className="mt-1 text-xs text-stone-500 leading-relaxed">
+                  فقط برای همکاری که کاتالوگ جدا دارد. حداکثر ۳۰ مگابایت. تغییر کاتالوگ شرکت، کاتالوگ اختصاصی این کارت را عوض نمی‌کند.
+                </p>
               </div>
             </div>
           )}

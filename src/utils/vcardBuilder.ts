@@ -127,3 +127,42 @@ export function vcardFileName(profile: EmployeeProfile): string {
   const base = (profile.nameEn || profile.slug || profile.id || 'contact').trim().replace(/\s+/g, '_');
   return `${base.replace(/[^A-Za-z0-9_.-]/g, '') || 'contact'}.vcf`;
 }
+
+/**
+ * Android "add contact" intent for Chrome: opens the phone's own new-contact screen with the
+ * details filled in, instead of downloading a .vcf file that people do not know how to open.
+ * Keys are ContactsContract.Intents.Insert extras. The photo cannot be passed this way.
+ * If no contacts app handles the intent, Chrome opens fallbackUrl (the server's .vcf).
+ */
+export function buildAndroidContactIntent(profile: EmployeeProfile, opts: { origin: string; fallbackUrl: string }): string {
+  const enc = (v: string) => encodeURIComponent(v);
+  const origin = opts.origin.replace(/\/+$/, '');
+  const parts: string[] = ['action=android.intent.action.INSERT', 'type=vnd.android.cursor.dir/raw_contact'];
+  const str = (key: string, value: string | undefined | null) => {
+    const v = String(value ?? '').trim();
+    if (v) parts.push(`S.${key}=${enc(v)}`);
+  };
+
+  str('name', profile.name);
+  const mobile = cleanPhone(profile.mobile);
+  const landline = cleanPhone(profile.landline);
+  if (mobile) parts.push(`S.phone=${enc(mobile)}`, 'i.phone_type=2'); // TYPE_MOBILE
+  if (landline) {
+    if (mobile) parts.push(`S.secondary_phone=${enc(landline)}`, 'i.secondary_phone_type=3'); // TYPE_WORK
+    else parts.push(`S.phone=${enc(landline)}`, 'i.phone_type=3');
+  }
+  if (profile.email) parts.push(`S.email=${enc(profile.email.trim())}`, 'i.email_type=2'); // TYPE_WORK
+  str('company', profile.company);
+  str('job_title', profile.title);
+  str('postal', profile.address);
+  str('notes', `${profile.company ? `کارت ویزیت دیجیتال ${profile.company}\n` : ''}${getCardUrl(profile, origin)}`);
+  parts.push(`S.browser_fallback_url=${enc(opts.fallbackUrl)}`);
+  return `intent:#Intent;${parts.join(';')};end`;
+}
+
+/** Android Chrome (or Samsung Internet) can open the intent; in-app browsers usually cannot. */
+export function canUseAndroidContactIntent(userAgent: string): boolean {
+  if (!/Android/i.test(userAgent)) return false;
+  // "; wv)" marks an in-app WebView (Instagram, Telegram's built-in browser, etc.).
+  return !/; wv\)|Instagram|FBAN|FBAV|Telegram|WhatsApp/i.test(userAgent);
+}

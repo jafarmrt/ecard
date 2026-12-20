@@ -372,6 +372,32 @@ describe('uploads', () => {
     expect(res.status).toBe(400);
   });
 
+  it('lets one card have its own catalog PDF that company-wide saves do not replace', async () => {
+    const pdf = Buffer.from('%PDF-1.4\n%test card catalog\n');
+    const own = (await request(app).post('/api/upload-pdf?fileName=sara.pdf').set(auth()).set('Content-Type', 'application/pdf').send(pdf)).body.url;
+    expect(own).toMatch(/^\/uploads\/catalog-.*sara\.pdf$/);
+    await request(app).put('/api/profiles/sara').set(auth()).send({ name: 'سارا', slug: 'sara-new', catalogPdfUrl: own });
+
+    const card = (await request(app).get('/api/profiles/sara-new')).body.profile;
+    expect(card.catalogPdfUrl).toBe(own);
+    expect(card.catalogSizeBytes).toBe(pdf.length);
+    const others = (await request(app).get('/api/profiles').set(auth())).body.profiles.filter((p: any) => p.id !== 'sara');
+    expect(others.every((p: any) => p.catalogPdfUrl !== own)).toBe(true);
+
+    // Saving the company with "apply to all cards" keeps the card's own PDF.
+    const companyPdf = (await request(app).post('/api/upload-pdf?fileName=company.pdf').set(auth()).set('Content-Type', 'application/pdf').send(pdf)).body.url;
+    await request(app).put('/api/organization').set(auth()).send({ catalogPdfUrl: companyPdf, clearOverrides: true });
+    expect((await request(app).get('/api/profiles/sara-new')).body.profile.catalogPdfUrl).toBe(own);
+    expect((await request(app).get('/api/profiles/amir-tajik')).body.profile.catalogPdfUrl).toBe(companyPdf);
+    expect(db.cleanupUploads(0)).not.toContain(own);
+
+    // Clearing it sends the card back to the company catalog.
+    await request(app).put('/api/profiles/sara').set(auth()).send({ name: 'سارا', slug: 'sara-new', catalogPdfUrl: '' });
+    const back = (await request(app).get('/api/profiles').set(auth())).body.profiles.find((p: any) => p.id === 'sara');
+    expect(back.catalogPdfUrl).toBe(companyPdf);
+    expect(back.overrides).not.toContain('catalogPdfUrl');
+  });
+
   it('removes uploaded files that no card uses', async () => {
     const png = Buffer.from(PNG_1PX.split(',')[1], 'base64');
     const used = (await request(app).post('/api/upload-image?profileId=back').set(auth()).set('Content-Type', 'image/png').send(png)).body.url;
