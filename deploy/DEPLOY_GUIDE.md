@@ -17,13 +17,13 @@ git clone https://github.com/jafarmrt/ecard.git
 sudo bash ecard/deploy/install.sh
 ```
 
-در پایان، آدرس برنامه و رمز پنل مدیریت چاپ می‌شود، مثلاً:
+پیام‌های اسکریپت در ترمینال انگلیسی است. در پایان، آدرس برنامه و رمز پنل مدیریت چاپ می‌شود، مثلاً:
 
 ```
-نصب کامل شد.
-  آدرس:        http://192.168.1.20:3000
-  پنل مدیریت:  http://192.168.1.20:3000/admin
-  رمز پنل:     xxxxxxxxxxxxxx
+Install complete.
+  Site:            http://192.168.1.20:3000
+  Admin panel:     http://192.168.1.20:3000/admin
+  Panel password:  xxxxxxxxxxxxxx
 ```
 
 پوشه `ecard` که کلون کردید بعد از نصب لازم نیست و می‌توانید پاکش کنید.
@@ -100,9 +100,9 @@ sudo roya-card domain card.royaco.com
 
 - **Node.js یا npm در دسترس نیست:** آینه داخلی بدهید:
   ```bash
-  sudo env NODE_MIRROR=https://آینه/nodejs/dist NPM_REGISTRY=https://آینه/npm/ bash ecard/deploy/install.sh
+  sudo env NODE_MIRROR=https://MIRROR/nodejs/dist NPM_REGISTRY=https://MIRROR/npm/ bash ecard/deploy/install.sh
   ```
-  این تنظیمات ذخیره می‌شوند و `update` هم از همان آینه‌ها استفاده می‌کند.
+  به‌جای `MIRROR` آدرس آینه را بگذارید. این تنظیمات ذخیره می‌شوند و `update` هم از همان آینه‌ها استفاده می‌کند.
 - **گیت‌هاب در دسترس نیست:** پوشه `ecard` را از جای دیگری روی سرور کپی کنید و همان `sudo bash ecard/deploy/install.sh` را بزنید؛ کد از همان پوشه نصب می‌شود.
 
 ## امنیت و رمز

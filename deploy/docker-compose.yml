@@ -9,14 +9,14 @@ services:
     restart: always
     ports:
       - "3000:3000"
-    # ADMIN_PASSWORD، SESSION_SECRET و PUBLIC_ORIGIN در فایل .env ریشه پروژه (کنار package.json)
+    # ADMIN_PASSWORD, SESSION_SECRET and PUBLIC_ORIGIN live in the project's .env file (next to package.json)
     env_file:
       - ../.env
     environment:
       - NODE_ENV=production
       - PORT=3000
     volumes:
-      # ذخیره‌سازی دائمی پایگاه داده و تصاویر بارگذاری شده روی هاست
+      # Keep the database and uploaded images on the host
       - roya_card_data:/app/data
       - roya_card_uploads:/app/public/uploads
     healthcheck:
