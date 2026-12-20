@@ -26,6 +26,7 @@ import { EmployeeProfile } from '../types';
 import { RoyaLogo } from './RoyaLogo';
 import { LeadCaptureModal } from './LeadCaptureModal';
 import { downloadVCard } from '../utils/vcard';
+import { buildAndroidContactIntent, canUseAndroidContactIntent } from '../utils/vcardBuilder';
 import { downloadCatalogPdf, resolveCatalogUrl } from '../utils/catalog';
 import { api, AnalyticsEventName } from '../services/api';
 import { getBaseOrigin } from '../utils/url';
@@ -307,10 +308,21 @@ export const DigitalCard: React.FC<DigitalCardProps> = ({
   const isIOS = typeof navigator !== 'undefined' && /iPhone|iPad|iPod/i.test(navigator.userAgent);
   const cardUrl = `${getBaseOrigin()}/${identifier}?src=qr`;
 
+  const useAndroidIntent = typeof navigator !== 'undefined' && canUseAndroidContactIntent(navigator.userAgent);
+
   const handleSaveContact = async () => {
     track('vcardDownload');
     let ok: boolean;
-    if (isStandalone && (typeof navigator === 'undefined' || navigator.onLine !== false)) {
+    if (isStandalone && useAndroidIntent && navigator.onLine !== false) {
+      // Android Chrome: open the phone's own "new contact" screen, already filled in.
+      // Falls back to the server's .vcf file if no contacts app answers the intent.
+      const origin = window.location.origin;
+      window.location.href = buildAndroidContactIntent(profile, {
+        origin,
+        fallbackUrl: `${origin}/api/vcard/${encodeURIComponent(identifier)}`,
+      });
+      ok = true;
+    } else if (isStandalone && (typeof navigator === 'undefined' || navigator.onLine !== false)) {
       // The server's vCard file (with photo) opens the phone's own "add contact" screen, also on iPhone
       // and inside Instagram / Telegram, where a file built in the browser often cannot be saved.
       const id = encodeURIComponent(identifier);
@@ -572,7 +584,7 @@ export const DigitalCard: React.FC<DigitalCardProps> = ({
           <div aria-live="polite">
             {savedSuccess && (
               <p className="mt-2.5 p-3 bg-emerald-50 text-emerald-900 text-xs leading-relaxed rounded-xl border border-emerald-200">
-                {isIOS ? t.savedIos : t.savedOther}
+                {isIOS ? t.savedIos : useAndroidIntent && isStandalone ? t.savedAndroid : t.savedOther}
               </p>
             )}
           </div>

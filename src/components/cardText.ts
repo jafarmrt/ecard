@@ -30,6 +30,8 @@ export const CARD_TEXT = {
     saveHint: 'افزودن اطلاعات به مخاطبین گوشی شما',
     savedIos:
       'در صفحه‌ای که باز می‌شود «ایجاد مخاطب جدید» را بزنید. اگر از داخل اینستاگرام یا تلگرام آمده‌اید و صفحه‌ای باز نشد، این کارت را در Safari باز کنید.',
+    savedAndroid:
+      'در صفحه‌ای که باز شد «ذخیره» را بزنید. اگر صفحه‌ای باز نشد، فایل مخاطب دانلود می‌شود؛ آن را از اعلان دانلود باز کنید.',
     savedOther:
       'فایل مخاطب دانلود شد. آن را از اعلان دانلود باز کنید تا در دفترچه تلفن ذخیره شود. اگر از داخل اینستاگرام یا تلگرام آمده‌اید، اول صفحه را در Chrome باز کنید.',
     gallery: 'نمونه‌کارها',
@@ -69,6 +71,7 @@ export const CARD_TEXT = {
     save: 'Save contact',
     saveHint: 'Add these details to your phone',
     savedIos: 'Tap "Create New Contact" on the screen that opens. If nothing opens inside Instagram or Telegram, open this card in Safari.',
+    savedAndroid: 'Tap "Save" on the new-contact screen that opened. If nothing opened, the contact file was downloaded; open it from the download notification.',
     savedOther: 'The contact file was downloaded. Open it from the download notification to save it. Inside Instagram or Telegram, open the card in Chrome first.',
     gallery: 'Our projects',
     galleryOpen: (i: number) => `Enlarge project photo ${i}`,
