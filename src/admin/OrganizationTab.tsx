@@ -43,7 +43,7 @@ export const OrganizationTab: React.FC<{
   const set = <K extends keyof Organization>(key: K, value: Organization[K]) => setForm((f) => ({ ...f, [key]: value }));
 
   const overriddenCount = profiles.filter((p) =>
-    (p.overrides || []).some((f) => ['company', 'website', 'instagram', 'logoUrl', 'catalogUrl', 'catalogPdfUrl', 'slogan'].includes(f))
+    (p.overrides || []).some((f) => ['company', 'website', 'instagram', 'logoUrl', 'catalogUrl', 'slogan'].includes(f))
   ).length;
 
   const uploadLogo = async (e: React.ChangeEvent<HTMLInputElement>) => {

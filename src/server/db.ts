@@ -1165,7 +1165,8 @@ export const db = {
       const next = normalizeOrganization(clean, current);
       writeOrganization(next);
       if (opts.clearOverrides) {
-        const changed = Object.keys(clean);
+        // A card's own catalog PDF is only changed from that card's form, never by a company-wide save.
+        const changed = Object.keys(clean).filter((f) => f !== 'catalogPdfUrl');
         if (clean.website !== undefined) changed.push('websiteUrl');
         if (clean.instagram !== undefined) changed.push('instagramUrl');
         for (const row of allRows()) {
