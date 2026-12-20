@@ -1,24 +1,24 @@
 # ==============================================================================
-# Dockerfile اختصاصی برای اجرای بهینه و سبک سامانه کارت ویزیت هوشمند رویا
+# Dockerfile for a small, efficient image of the Roya digital business card app
 # ==============================================================================
 
-# مرحله اول: بیلد و کامپایل فرانت‌اند و بک‌اند
+# Stage 1: build the front end and the server
 FROM node:22.13-alpine AS builder
 
 WORKDIR /app
 
-# ابزار کامپایل (python/make/g++) لازم نیست: هیچ وابستگی بومی کامپایل نمی‌شود و sharp باینری آماده دارد.
+# No compilers (python/make/g++) needed: nothing native is compiled and sharp ships prebuilt binaries.
 
 COPY package*.json ./
 RUN npm ci
 
 COPY . .
 
-# تولید فایل‌های PWA و کامپایل پروژه به dist/
+# Generate the PWA files and build the project into dist/
 RUN npm run build
 
 # ------------------------------------------------------------------------------
-# مرحله دوم: ایمیج نهایی بسیار سبک جهت اجرا در محیط عملیاتی (Production)
+# Stage 2: small production image
 # ------------------------------------------------------------------------------
 FROM node:22.13-alpine AS runner
 
@@ -27,21 +27,21 @@ WORKDIR /app
 ENV NODE_ENV=production
 ENV PORT=3000
 
-# فقط پکیج‌های لازم برای اجرا (express، sharp برای تصاویر، فونت وزیرمتن برای تصویر پیش‌نمایش)
+# Runtime packages only (express, sharp for images, Vazirmatn font for preview images)
 COPY package*.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 
-# کپی خروجی کامپایل شده از مرحله قبل
+# Copy the build output from stage 1
 COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/public ./public
-# داده واقعی در ایمیج نیست؛ پوشه data و uploads از volume می‌آیند (docker-compose.yml).
-# اگر data/database.json نسخه قبلی را در volume بگذارید، در اولین اجرا خودکار به SQLite منتقل می‌شود.
+# No real data in the image; data and uploads come from volumes (docker-compose.yml).
+# A data/database.json from an older version placed in the volume is moved into SQLite on first start.
 RUN mkdir -p /app/public/uploads /app/data/backups && chown -R node:node /app
 COPY deploy/docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 RUN chmod +x /usr/local/bin/docker-entrypoint.sh
 
-# کانتینر با root شروع می‌شود فقط برای اصلاح مالکیت دیسک‌های mount شده،
-# سپس برنامه با کاربر node (بدون دسترسی root) اجرا می‌شود.
+# The container starts as root only to fix ownership of mounted disks,
+# then runs the app as the "node" user (no root access).
 EXPOSE 3000
 
 ENTRYPOINT ["docker-entrypoint.sh"]

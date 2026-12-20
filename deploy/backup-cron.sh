@@ -1,21 +1,21 @@
 #!/bin/bash
 # ==============================================================================
-# پشتیبان روزانه سامانه کارت رویا: پایگاه داده SQLite + عکس‌ها و فایل‌ها
+# Daily backup of the Roya card app: SQLite database + photos and files
 #
-# خود برنامه هر روز یک نسخه از پایگاه داده در data/backups می‌سازد. این اسکریپت
-# همان نسخه را همراه عکس‌ها در یک فایل فشرده جمع می‌کند و اگر BACKUP_REMOTE
-# تنظیم شده باشد، آن را به بیرون از سرور هم می‌فرستد (rclone یا rsync).
+# The app itself writes a daily database copy to data/backups. This script packs
+# that copy with the photos into one archive and, if BACKUP_REMOTE is set, also
+# sends it off the server (rclone or rsync).
 #
-# نمونه crontab (هر شب ساعت ۳):
+# Example crontab (every night at 3:00):
 #   0 3 * * * /var/www/roya-card/deploy/backup-cron.sh >> /var/log/roya-backup.log 2>&1
 #
-# متغیرها (اختیاری):
-#   APP_DIR        مسیر برنامه                    (پیش‌فرض /var/www/roya-card)
-#   BACKUP_DIR     محل نگهداری فایل‌های فشرده      (پیش‌فرض /var/backups/roya-card)
-#   BACKUP_REMOTE  مقصد بیرون از سرور، مثلاً
+# Variables (optional):
+#   APP_DIR        App folder                     (default /var/www/roya-card)
+#   BACKUP_DIR     Where archives are kept        (default /var/backups/roya-card)
+#   BACKUP_REMOTE  Off-server destination, e.g.
 #                  rclone:   arvan:roya-backups
 #                  rsync:    backup@10.0.0.5:/backups/roya
-#   KEEP_DAYS      چند روز نگه داشته شود            (پیش‌فرض ۳۰)
+#   KEEP_DAYS      Days to keep                   (default 30)
 # ==============================================================================
 set -euo pipefail
 
@@ -29,16 +29,16 @@ WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 
 mkdir -p "$BACKUP_DIR"
-echo "[$(date)] شروع پشتیبان‌گیری..."
+echo "[$(date)] Starting backup..."
 
-# نسخه سازگار از پایگاه داده: اگر sqlite3 نصب است همین حالا یک کپی امن می‌گیریم،
-# وگرنه آخرین نسخه‌ای که خود برنامه در data/backups ساخته برداشته می‌شود.
+# Consistent database copy: with sqlite3 installed, take a safe copy now;
+# otherwise use the latest copy the app wrote to data/backups.
 if command -v sqlite3 >/dev/null 2>&1 && [ -f "$DATA_DIR/roya.db" ]; then
   sqlite3 "$DATA_DIR/roya.db" ".backup '$WORK/roya.db'"
 else
   LATEST=$(ls -1t "$DATA_DIR"/backups/roya-*.db 2>/dev/null | head -n1 || true)
   if [ -z "$LATEST" ]; then
-    echo "[$(date)] خطا: نسخه‌ای از پایگاه داده پیدا نشد (sqlite3 نصب نیست و data/backups خالی است)." >&2
+    echo "[$(date)] Error: no database copy found (sqlite3 is not installed and data/backups is empty)." >&2
     exit 1
   fi
   cp "$LATEST" "$WORK/roya.db"
@@ -49,19 +49,19 @@ mkdir -p "$WORK/uploads"
 
 ARCHIVE="$BACKUP_DIR/roya_backup_${TIMESTAMP}.tar.gz"
 tar -czf "$ARCHIVE" -C "$WORK" roya.db uploads
-echo "[$(date)] فایل پشتیبان: $ARCHIVE ($(du -h "$ARCHIVE" | cut -f1))"
+echo "[$(date)] Backup file: $ARCHIVE ($(du -h "$ARCHIVE" | cut -f1))"
 
-# ارسال به بیرون از سرور
+# Send off the server
 if [ -n "${BACKUP_REMOTE:-}" ]; then
   if command -v rclone >/dev/null 2>&1 && [[ "$BACKUP_REMOTE" != *@* ]]; then
     rclone copy "$ARCHIVE" "$BACKUP_REMOTE"
   else
     rsync -az "$ARCHIVE" "$BACKUP_REMOTE/"
   fi
-  echo "[$(date)] به $BACKUP_REMOTE فرستاده شد."
+  echo "[$(date)] Sent to $BACKUP_REMOTE."
 else
-  echo "[$(date)] هشدار: BACKUP_REMOTE تنظیم نشده؛ پشتیبان فقط روی همین سرور است."
+  echo "[$(date)] Warning: BACKUP_REMOTE is not set; the backup exists on this server only."
 fi
 
 find "$BACKUP_DIR" -type f -name "roya_backup_*.tar.gz" -mtime +"$KEEP_DAYS" -delete
-echo "[$(date)] پایان. نسخه‌های قدیمی‌تر از $KEEP_DAYS روز پاک شد."
+echo "[$(date)] Done. Backups older than $KEEP_DAYS days were removed."
